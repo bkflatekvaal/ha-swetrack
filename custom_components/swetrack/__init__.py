@@ -59,9 +59,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
 
     # Register the parent before any platform can add tracker entities.
+    account_info = account_device_info(entry)
+    # HA 2026.8–2026.10 returns a dict; newer versions require as_dict().
+    account_fields = (
+        account_info if isinstance(account_info, dict) else account_info.as_dict()
+    )
     account_device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
-        **account_device_info(entry),
+        **account_fields,
     )
     coordinator.account_device_id = account_device.id
 

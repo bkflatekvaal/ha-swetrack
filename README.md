@@ -26,19 +26,15 @@ Available sensors depend on the tracker model and the data SweTrack provides.
 Marketplace replaces HACS in Home Assistant 2026.11.
 
 1. Open **Settings > Marketplace** as an administrator.
-2. Select **Add from link** and connect GitHub if prompted.
-3. Enter `https://github.com/bkflatekvaal/ha-swetrack` and select **Add**.
-4. Open **SweTrack** and select **Install**. If asked for a type, select **Integration**.
-5. Follow the setup prompt and restart Home Assistant if requested.
+2. Search for **SweTrack**, open it, and select **Install**.
+3. Follow the setup prompt and restart Home Assistant if requested.
 
 If you already installed SweTrack through HACS, it moves to Marketplace when you
 upgrade Home Assistant. You do not need to reinstall it.
 
 ### HACS (Home Assistant 2026.8–2026.10)
 
-In HACS, open **Custom repositories** from the menu. Add
-`https://github.com/bkflatekvaal/ha-swetrack` with type **Integration**, install
-SweTrack, and restart Home Assistant.
+Search for **SweTrack** in HACS, download the integration, and restart Home Assistant.
 
 ## Setup
 

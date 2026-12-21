@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.13
+
+- Fix the `DeviceInfo` warning when loading SweTrack on Home Assistant 2026.12 and prepare for the removal of dictionary unpacking in 2027.12.
+- Keep support for Home Assistant 2026.8 and later. Existing accounts and trackers need no reconfiguration.
+- Update installation instructions now that SweTrack is listed in the Marketplace and HACS catalog.
+
 ## 0.2.12
 
 - Mask the API key during initial setup and reauthentication using password input fields

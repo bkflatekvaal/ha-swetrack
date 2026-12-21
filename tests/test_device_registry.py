@@ -8,6 +8,7 @@ import ast
 import importlib.util
 import sys
 import unittest
+from dataclasses import dataclass, fields
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -15,6 +16,33 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = ROOT / "custom_components" / "swetrack"
+
+
+UNSET = object()
+
+
+@dataclass(kw_only=True)
+class DeviceInfo:
+    """Modern device info without the deprecated mapping compatibility layer."""
+
+    identifiers: object = UNSET
+    manufacturer: object = UNSET
+    model: object = UNSET
+    name: object = UNSET
+    configuration_url: object = UNSET
+    via_device_id: object = UNSET
+
+    def as_dict(self):
+        return {
+            field.name: value
+            for field in fields(self)
+            if (value := getattr(self, field.name)) is not UNSET
+        }
+
+
+def device_fields(info):
+    """Simulate how HA passes entity device info to its registry."""
+    return info if isinstance(info, dict) else info.as_dict()
 
 
 class Registry:
@@ -67,6 +95,8 @@ def load(name, path):
 
 
 class DeviceRegistryTests(unittest.IsolatedAsyncioTestCase):
+    device_info_type = DeviceInfo
+
     def setUp(self):
         self.registry = Registry()
         self.hass = SimpleNamespace(
@@ -103,7 +133,7 @@ class DeviceRegistryTests(unittest.IsolatedAsyncioTestCase):
             "homeassistant.helpers": module("helpers"),
             "homeassistant.helpers.device_registry": module(
                 "device_registry",
-                DeviceInfo=dict,
+                DeviceInfo=self.device_info_type,
                 async_get=lambda hass: self.registry,
             ),
             "homeassistant.helpers.issue_registry": module("issue_registry"),
@@ -165,7 +195,7 @@ class DeviceRegistryTests(unittest.IsolatedAsyncioTestCase):
         entity = self.entities.SweTrackEntity(coordinator, tracker_id)
         return self.registry.async_get_or_create(
             config_entry_id=entry.entry_id,
-            **entity.device_info,
+            **device_fields(entity.device_info),
         )
 
     async def test_account_exists_before_platforms_even_without_trackers(self):
@@ -176,7 +206,7 @@ class DeviceRegistryTests(unittest.IsolatedAsyncioTestCase):
         account_entity = self.entities.SweTrackAccountEntity(coordinator)
         parent = self.registry.async_get_or_create(
             config_entry_id=entry.entry_id,
-            **account_entity.device_info,
+            **device_fields(account_entity.device_info),
         )
         self.assertEqual(parent.id, coordinator.account_device_id)
         self.assertEqual(len(self.registry.entries), 1)
@@ -201,7 +231,7 @@ class DeviceRegistryTests(unittest.IsolatedAsyncioTestCase):
         entry = self.entry("first")
         parent = self.registry.async_get_or_create(
             config_entry_id=entry.entry_id,
-            **self.entities.account_device_info(entry),
+            **device_fields(self.entities.account_device_info(entry)),
         )
         parent.name_by_user = "My account"
         child = self.registry.async_get_or_create(
@@ -257,6 +287,12 @@ class DeviceRegistryTests(unittest.IsolatedAsyncioTestCase):
                     for node in entity.body
                 )
             )
+
+
+class LegacyDeviceRegistryTests(DeviceRegistryTests):
+    """Keep the same registration guarantees on HA 2026.8–2026.10."""
+
+    device_info_type = dict
 
 
 if __name__ == "__main__":
