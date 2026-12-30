@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any
-import hashlib
+
+
+# A device can currently create one tracker and up to seventeen capability
+# entities, so this also keeps one response's tracker entity fan-out below 1,000.
+MAX_DEVICE_COUNT = 50
+
+
+class SweTrackPayloadError(ValueError):
+    """The SweTrack payload exceeds a supported resource limit."""
 
 
 def as_float(value: Any) -> float | None:
@@ -72,28 +81,35 @@ class SweTrackDevice:
 
 def extract_device_list(payload: Any) -> list[dict[str, Any]]:
     """Extract devices from SweTrack's response envelope."""
+    raw_devices: list[Any] | None = None
     if isinstance(payload, list):
-        return [item for item in payload if isinstance(item, dict)]
+        raw_devices = payload
+    elif isinstance(payload, dict):
+        data = payload.get("data")
+        if isinstance(data, dict) and isinstance(data.get("devices"), list):
+            raw_devices = data["devices"]
+        elif isinstance(payload.get("devices"), list):
+            raw_devices = payload["devices"]
 
-    if not isinstance(payload, dict):
+    if raw_devices is None:
         return []
+    if len(raw_devices) > MAX_DEVICE_COUNT:
+        raise SweTrackPayloadError(
+            f"SweTrack returned more than {MAX_DEVICE_COUNT} devices"
+        )
 
-    data = payload.get("data")
-    if isinstance(data, dict):
-        devices = data.get("devices")
-        if isinstance(devices, list):
-            return [item for item in devices if isinstance(item, dict)]
+    return [item for item in raw_devices if isinstance(item, dict)]
 
-    devices = payload.get("devices")
-    if isinstance(devices, list):
-        return [item for item in devices if isinstance(item, dict)]
 
-    return []
+def device_identifier(raw: dict[str, Any]) -> str | None:
+    """Return a device identifier using the API's supported aliases."""
+    device_id = raw.get("id") or raw.get("device_id") or raw.get("uniqueid")
+    return str(device_id) if device_id is not None else None
 
 
 def normalize_device(raw: dict[str, Any]) -> SweTrackDevice | None:
     """Normalize one SweTrack tracker object."""
-    device_id = raw.get("id") or raw.get("device_id") or raw.get("uniqueid")
+    device_id = device_identifier(raw)
     if device_id is None:
         return None
 
@@ -236,7 +252,7 @@ def normalize_device(raw: dict[str, Any]) -> SweTrackDevice | None:
     status = raw.get("status")
 
     return SweTrackDevice(
-        device_id=str(device_id),
+        device_id=device_id,
         name=str(raw.get("name") or f"SweTrack {device_id}"),
         model=str(model) if model is not None else None,
         model_generation=model_generation,
@@ -269,6 +285,28 @@ def normalize_device(raw: dict[str, Any]) -> SweTrackDevice | None:
         supported=frozenset(supported),
         raw=raw,
     )
+
+
+def normalize_devices(
+    payload: Any, enabled_ids: set[str] | None = None
+) -> tuple[dict[str, SweTrackDevice], int]:
+    """Normalize bounded devices, filtering disabled IDs before conversion."""
+    devices: dict[str, SweTrackDevice] = {}
+    all_device_ids: set[str] = set()
+
+    for item in extract_device_list(payload):
+        device_id = device_identifier(item)
+        if device_id is None:
+            continue
+        all_device_ids.add(device_id)
+        if enabled_ids is not None and device_id not in enabled_ids:
+            continue
+
+        device = normalize_device(item)
+        if device is not None:
+            devices[device.device_id] = device
+
+    return devices, len(all_device_ids)
 
 
 

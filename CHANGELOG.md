@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.14
+
+- Limit API responses to 1 MiB and reject compressed or overly complex data to protect Home Assistant from excessive resource use.
+- **Accounts with more than 50 trackers** cannot set up or refresh the integration when the API returns more than 50 devices. This limit applies before tracker selection.
+- Skip processing disabled trackers while keeping the total tracker count accurate.
+
 ## 0.2.13
 
 - Fix the `DeviceInfo` warning when loading SweTrack on Home Assistant 2026.12 and prepare for the removal of dictionary unpacking in 2027.12.

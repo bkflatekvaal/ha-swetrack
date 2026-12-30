@@ -19,6 +19,10 @@ Requires Home Assistant 2026.8 or newer and a SweTrack external API key.
 
 Available sensors depend on the tracker model and the data SweTrack provides.
 
+SweTrack accounts can have up to 50 trackers for this integration to work.
+If the API returns more than 50, setup and updates fail even if you select
+fewer trackers in Home Assistant.
+
 ## Installation
 
 ### Marketplace (Home Assistant 2026.11+)
