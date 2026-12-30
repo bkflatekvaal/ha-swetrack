@@ -100,6 +100,21 @@ class ResponseLimitTests(unittest.IsolatedAsyncioTestCase):
             session.request_kwargs["headers"]["Accept-Encoding"], "identity"
         )
 
+    async def test_device_limit_at_api_boundary(self):
+        for count in (50, 51):
+            body = json.dumps(
+                {"devices": [{"id": i} for i in range(1, count + 1)]}
+            ).encode()
+            client = self.api.SweTrackApiClient(
+                FakeSession(FakeResponse([body])), "key", "https://example.test"
+            )
+            if count == 50:
+                response = await client.async_get_devices()
+                self.assertEqual(len(response.data["devices"]), count)
+            else:
+                with self.assertRaisesRegex(self.api.SweTrackApiError, "more than 50"):
+                    await client.async_get_devices()
+
     async def test_streamed_body_over_limit_is_rejected(self):
         response = FakeResponse(
             [b"x" * self.api.MAX_RESPONSE_BYTES, b"x"],
@@ -122,9 +137,7 @@ class ResponseLimitTests(unittest.IsolatedAsyncioTestCase):
     def test_oversized_json_field_is_rejected(self):
         payload = {"name": "x" * (self.api.MAX_JSON_STRING_LENGTH + 1)}
 
-        with self.assertRaisesRegex(
-            self.api.SweTrackApiError, "oversized text field"
-        ):
+        with self.assertRaisesRegex(self.api.SweTrackApiError, "oversized text field"):
             self.api.SweTrackApiClient._validate_json_payload(payload)
 
     def test_oversized_number_is_rejected_before_conversion(self):
