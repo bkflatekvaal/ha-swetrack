@@ -32,7 +32,7 @@ from .const import (
     MIN_UPDATE_INTERVAL,
     UPDATE_MODE_AUTO,
 )
-from .models import SweTrackDevice, extract_device_list, normalize_device
+from .models import SweTrackDevice, normalize_devices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,22 +96,11 @@ class SweTrackCoordinator(DataUpdateCoordinator[dict[str, SweTrackDevice]]):
         self._read_rate_limit(response.data, response.headers)
         await self._async_update_event_count()
 
-        devices: dict[str, SweTrackDevice] = {}
-        for item in extract_device_list(response.data):
-            device = normalize_device(item)
-            if device is not None:
-                devices[device.device_id] = device
-
-        self.device_count = len(devices)
-
         enabled = self.entry.options.get(CONF_ENABLED_DEVICES)
-        if enabled is not None:
-            enabled_set = {str(value) for value in enabled}
-            devices = {
-                device_id: device
-                for device_id, device in devices.items()
-                if device_id in enabled_set
-            }
+        enabled_set = (
+            {str(value) for value in enabled} if enabled is not None else None
+        )
+        devices, self.device_count = normalize_devices(response.data, enabled_set)
 
         if self.entry.options.get(CONF_UPDATE_MODE, UPDATE_MODE_AUTO) == UPDATE_MODE_AUTO:
             self._apply_automatic_interval()
